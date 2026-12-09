@@ -11,13 +11,30 @@ The repo stays narrow on purpose:
 
 The outputs are structured JSON files plus `delta.json` comparisons.
 
+## Latest Results
+**`20261203_155213` vs `20261028_090706`: no regressions** (job 24313209, 2026-12-08).
+
+| Metric | Old | New | Delta |
+| --- | ---: | ---: | ---: |
+| DDP samples/s, 2 nodes | 317,663 | 334,157 | +5.2% |
+| DDP samples/s, 1 node | 192,402 | 195,514 | +1.6% |
+| Allreduce bandwidth avg GB/s, 2 nodes | 1.564 | 1.537 | -1.8% |
+| GEMM bf16 TFLOPS, 16 ranks | 105.14 | 102.66 | -2.4% |
+| Kernel mix p50 ms | 0.1576 | 0.1674 | +6.2% |
+
+Kernel mix is slower by 6 to 9% in every measurement of the new image, below the 15% threshold.
+Full tables, per-size allreduce, earlier releases and the reasoning are in
+[`docs/RESULTS.md`](docs/RESULTS.md).
+
 ## Repo Layout
 - `bench/bench.py`: benchmark CLI
 - `bench/tests/`: individual benchmark tests
 - `bench/compare.sh`: run old and new containers and write `delta.json`
 - `templates/`: LUMI Slurm launch templates
 - `scripts/run_benchmarks.sh`: run the standard benchmark set
+- `scripts/run_benchmarks.sbatch`: run `run_benchmarks.sh` inside a full-node allocation
 - `scripts/summarize_results.py`: print Markdown tables from a results directory
+- `docs/RESULTS.md`: results for each container release
 
 ## Clone
 ```bash
@@ -40,10 +57,15 @@ export ACCOUNT="$PROJECT_NAME"
 export RESULTS_ROOT=/scratch/$PROJECT_NAME/$USER/bench_results
 ```
 
-Run the standard benchmark set:
+Run the standard benchmark set. The multi-node templates use the LUMI AI Guide CPU bind masks,
+which need a full-node allocation, so submit it with `sbatch` rather than running it from a login
+node:
 ```bash
-./scripts/run_benchmarks.sh
+sbatch --account="$PROJECT_NAME" scripts/run_benchmarks.sbatch
 ```
+
+The environment above is passed through to the job. Set `SKIP_EXISTING=1` to resume a stopped
+run, and pass `--exclude=<nodes>` to `sbatch` to avoid nodes known to hang in RCCL init.
 
 This writes results under:
 ```bash
